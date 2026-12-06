@@ -23,7 +23,7 @@ jobs:
     env:
       HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # `brew style`/`brew audit` reject a bare file path outside a
       # recognized tap directory ("Homebrew requires casks to be in a tap"),
