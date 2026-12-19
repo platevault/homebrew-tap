@@ -22,6 +22,7 @@ cask "platevault" do
   # implies the macOS floor. The release workflow's macOS leg builds a single
   # arm64 target with no cross-compile target; no Intel build is published today.
   depends_on arch: :arm64
+  depends_on :macos
 
   app "PlateVault.app"
 
