@@ -1,0 +1,8 @@
+# Lanes for the shared plan job (srobroek/ci-workflows, docs/plan.md).
+# A lane name is a job id in ci.yml. Routing is best-effort: when the
+# pool is busy, a routed job runs on ubuntu-latest.
+lanes:
+  supply-chain: {class: light}
+  security: {class: hosted}
+  secrets-scan: {class: hosted}
+  tap-test: {class: hosted}   # brew needs macOS
