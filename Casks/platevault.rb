@@ -9,14 +9,18 @@ cask "platevault" do
   desc "Local-first desktop app for organizing astrophotography libraries"
   homepage "https://github.com/platevault/platevault"
 
+  livecheck do
+    url :url
+    strategy :github_latest
+  end
+
   # The app has its own in-app updater (tauri-plugin-updater, minisign-signed
   # against latest.json) — this cask's version is only what a *fresh*
   # `brew install` fetches; `brew upgrade` will not fight the in-app updater.
   auto_updates true
-  # Apple Silicon only supports Big Sur+, and the release workflow's macOS
-  # leg builds a single arm64 target with no cross-compile target — no Intel
-  # build is published today.
-  depends_on macos: :big_sur
+  # Apple Silicon requires Big Sur or later, so `depends_on arch: :arm64` already
+  # implies the macOS floor. The release workflow's macOS leg builds a single
+  # arm64 target with no cross-compile target; no Intel build is published today.
   depends_on arch: :arm64
 
   app "PlateVault.app"
