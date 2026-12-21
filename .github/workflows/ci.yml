@@ -1,7 +1,7 @@
 # Managed CI: do not edit job logic here. Change parameters, or the shared workflows in sjors-agentic/ci-workflows.
 #
-# Pool routing is best-effort: when the pool is busy or unreachable, a routed job runs on
-# ubuntu-latest instead. ci-gate / verdict is the one check a ruleset should require.
+# Every Linux job runs on ubuntu-latest (a public repository); the Homebrew jobs need macos-latest.
+# Require one check in a ruleset: ci-gate / verdict (this file).
 name: CI
 
 on:
@@ -10,36 +10,37 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
+  # The merge queue runs every lane (force in ci-lanes.yml) and the casks in full, not the changed ones.
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
 
 permissions: {}
 
-# A new push cancels the PR's older run. Runs on main are never cancelled.
+# A new push cancels the PR's older run. Other events get their own group and are never cancelled.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: ${{ github.event.pull_request.number && format('ci-pr-{0}', github.event.pull_request.number) || format('ci-{0}-{1}-{2}', github.event_name, github.sha, github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   plan:
-    uses: sjors-agentic/ci-workflows/.github/workflows/plan.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/plan.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions:
       contents: read
     with:
-      merge-queue: "false"
-      blacksmith-enabled: ${{ vars.BLACKSMITH_ENABLED }}
-    secrets:
-      RUNNER_SELECT_APP_KEY: ${{ secrets.RUNNER_SELECT_APP_KEY }}
+      merge-queue: "true"
 
   # The platevault release opens a PR that bumps the cask; this installs it
-  # before it merges. Changed files only on a PR; every file on a push.
+  # before it merges. Changed files only on a PR; every file on a push, a merge group or a dispatch.
   tap-test:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['tap-test'] }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/homebrew-tap-test.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/homebrew-tap-test.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions:
       contents: read
     with:
       kind: cask
+      changed-only: ${{ github.event_name == 'pull_request' }}
 
   # Caller-side step; the shared tap-test block has two gaps (tracked in grp-v2.18):
   # it ignores a deleted cask (zero casks counts as a pass), and its online audit
@@ -73,17 +74,16 @@ jobs:
   supply-chain:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['supply-chain'] }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/supply-chain.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/supply-chain.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions:
       contents: read
     with:
       sarif: false
-      runs-on: ${{ needs.plan.outputs.runs-on-light }}
 
   security:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes).security }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/security.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/security.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions:
       contents: read
       actions: read
@@ -93,7 +93,7 @@ jobs:
   secrets-scan:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['secrets-scan'] }}
-    uses: sjors-agentic/ci-workflows/.github/workflows/secrets-scan.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/secrets-scan.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions:
       contents: read
     with:
@@ -102,7 +102,7 @@ jobs:
   ci-gate:
     if: ${{ always() }}
     needs: [plan, tap-test, cask-audit, supply-chain, security, secrets-scan]
-    uses: sjors-agentic/ci-workflows/.github/workflows/ci-gate.yml@27d979ef9ecb8f83dadc5ff693a66b48b36ec86d # v1.2.0
+    uses: sjors-agentic/ci-workflows/.github/workflows/ci-gate.yml@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
     permissions: {}
     with:
       needs: ${{ toJSON(needs) }}
