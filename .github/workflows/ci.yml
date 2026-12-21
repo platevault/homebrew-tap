@@ -78,6 +78,8 @@ jobs:
     permissions:
       contents: read
     with:
+      # A pull request audits what it changed; the merge queue audits everything.
+      mode: ${{ github.event_name == 'merge_group' && 'full' || 'auto' }}
       sarif: false
 
   security:
