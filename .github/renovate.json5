@@ -3,4 +3,5 @@
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: ["github>sjors-agentic/ci-workflows//renovate/default"],
+  lockFileMaintenance: { enabled: false },
 }
