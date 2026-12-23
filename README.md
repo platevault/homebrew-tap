@@ -32,3 +32,5 @@ automated bump if they touch `version`/`sha256`.
 `.github/workflows/install-test.yml` runs `brew style`, `brew audit --cask`,
 and a real `brew install --cask` / `brew uninstall --cask --zap` round trip on
 `macos-latest` whenever `Casks/**` changes.
+
+scratch
