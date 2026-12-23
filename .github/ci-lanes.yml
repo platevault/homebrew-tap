@@ -4,37 +4,43 @@ lanes:
   supply-chain: {}
   security: {}
   secrets-scan: {}
-  # The two macOS lanes run for a change to what Homebrew reads from a tap (the casks and formulae, and the
-  # tap metadata files it honours) or to what runs them (ci.yml and this file). A change to anything else
-  # (README, LICENSE, Taskfile, Renovate config, CodeQL, the other lanes' inputs) skips them. This list
-  # is an include list on purpose: Homebrew defines the files of a tap, so a new top-level path is not
-  # an input of a cask check. The merge queue, a push to main and the nightly run still run them in full
-  # (force below).
+  # The two macOS lanes skip a PR that changes only files neither brew nor the tap tests read. Any other
+  # path runs them, a new top-level path included: brew audit reads audit_exceptions/ and
+  # style_exceptions/, so an include list of known inputs would skip a real one. The exclusions are
+  # the README, the license, the Taskfile (ci.yml does not call task), docs, CODEOWNERS, the issue and
+  # pull request templates, Renovate config and CodeQL. The merge queue, a push to main and the
+  # nightly run still run them in full (force below).
   tap-test:
     class: hosted   # brew needs macOS
     paths:
-      - "Casks/**"
-      - "Formula/**"
-      - "HomebrewFormula/**"
-      - "Aliases/**"
-      - "cask_renames.json"
-      - "formula_renames.json"
-      - "tap_migrations.json"
-      - ".github/workflows/ci.yml"
-      - ".github/ci-lanes.yml"
-  # cask-audit: macOS; audits the cask by name, so a deleted cask fails (a rename counts on both sides).
+      - "**"
+      - "!README.md"
+      - "!LICENSE"
+      - "!Taskfile.yml"
+      - "!.taskrc.yml"
+      - "!CODEOWNERS"
+      - "!.github/CODEOWNERS"
+      - "!docs/**"
+      - "!.github/ISSUE_TEMPLATE/**"
+      - "!.github/PULL_REQUEST_TEMPLATE.md"
+      - "!.github/renovate.json5"
+      - "!.github/workflows/codeql.yml"
+  # cask-audit: macOS; audits the cask by name, so a deleted cask fails.
   cask-audit:
     class: hosted
     paths:
-      - "Casks/**"
-      - "Formula/**"
-      - "HomebrewFormula/**"
-      - "Aliases/**"
-      - "cask_renames.json"
-      - "formula_renames.json"
-      - "tap_migrations.json"
-      - ".github/workflows/ci.yml"
-      - ".github/ci-lanes.yml"
+      - "**"
+      - "!README.md"
+      - "!LICENSE"
+      - "!Taskfile.yml"
+      - "!.taskrc.yml"
+      - "!CODEOWNERS"
+      - "!.github/CODEOWNERS"
+      - "!docs/**"
+      - "!.github/ISSUE_TEMPLATE/**"
+      - "!.github/PULL_REQUEST_TEMPLATE.md"
+      - "!.github/renovate.json5"
+      - "!.github/workflows/codeql.yml"
 # force overrides paths, never tiers. Setting it replaces v3's default (push, schedule and
 # workflow_dispatch run every lane), so those three are listed again. The queue commit is what
 # lands on main, so a merge group runs every lane whatever the paths say. The nightly run is the
