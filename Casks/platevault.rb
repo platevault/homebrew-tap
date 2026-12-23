@@ -1,4 +1,4 @@
-cask "platevault" do
+cask "platevault" do 
   arch arm: "aarch64"
 
   version "0.6.1"
