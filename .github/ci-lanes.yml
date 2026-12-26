@@ -4,14 +4,47 @@ lanes:
   supply-chain: {}
   security: {}
   secrets-scan: {}
-  # The two macOS lanes skip a PR that changes only files the cask does not read. Any other path runs
-  # them, so a change to a workflow or lane file is checked by the macOS jobs it affects.
-  tap-test: {class: hosted, paths: ["**", "!README.md", "!LICENSE", "!.github/renovate.json5", "!.github/workflows/codeql.yml"]}   # brew needs macOS
+  # The two macOS lanes skip a PR that changes only files neither brew nor the tap tests read. Any other
+  # path runs them, a new top-level path included: brew audit reads audit_exceptions/ and
+  # style_exceptions/, so an include list of known inputs would skip a real one. The exclusions are
+  # the README, the license, the Taskfile (ci.yml does not call task), docs, CODEOWNERS, the issue and
+  # pull request templates, Renovate config and CodeQL. The merge queue, a push to main and the
+  # nightly run still run them in full (force below).
+  tap-test:
+    class: hosted   # brew needs macOS
+    paths:
+      - "**"
+      - "!README.md"
+      - "!LICENSE"
+      - "!Taskfile.yml"
+      - "!.taskrc.yml"
+      - "!CODEOWNERS"
+      - "!.github/CODEOWNERS"
+      - "!docs/**"
+      - "!.github/ISSUE_TEMPLATE/**"
+      - "!.github/PULL_REQUEST_TEMPLATE.md"
+      - "!.github/renovate.json5"
+      - "!.github/workflows/codeql.yml"
   # cask-audit: macOS; audits the cask by name, so a deleted cask fails.
-  cask-audit: {class: hosted, paths: ["**", "!README.md", "!LICENSE", "!.github/renovate.json5", "!.github/workflows/codeql.yml"]}
+  cask-audit:
+    class: hosted
+    paths:
+      - "**"
+      - "!README.md"
+      - "!LICENSE"
+      - "!Taskfile.yml"
+      - "!.taskrc.yml"
+      - "!CODEOWNERS"
+      - "!.github/CODEOWNERS"
+      - "!docs/**"
+      - "!.github/ISSUE_TEMPLATE/**"
+      - "!.github/PULL_REQUEST_TEMPLATE.md"
+      - "!.github/renovate.json5"
+      - "!.github/workflows/codeql.yml"
 # force overrides paths, never tiers. Setting it replaces v3's default (push, schedule and
 # workflow_dispatch run every lane), so those three are listed again. The queue commit is what
-# lands on main, so a merge group runs every lane whatever the paths say.
+# lands on main, so a merge group runs every lane whatever the paths say. The nightly run is the
+# schedule trigger in ci.yml: it catches a release asset or checksum that changed upstream.
 force:
   push: all
   schedule: all

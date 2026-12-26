@@ -13,6 +13,10 @@ on:
   # The merge queue runs every lane (force in ci-lanes.yml) and the casks in full, not the changed ones.
   merge_group:
     types: [checks_requested]
+  # Nightly on main: every lane, the casks in full. The macOS lanes do not run on a PR that
+  # touches no cask, formula or workflow, so this run finds an upstream change nobody pushed.
+  schedule:
+    - cron: "41 2 * * *"
   workflow_dispatch:
 
 permissions: {}
