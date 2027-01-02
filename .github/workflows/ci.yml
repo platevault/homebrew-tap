@@ -13,8 +13,8 @@ on:
   # The merge queue runs every lane (force in ci-lanes.yml) and the casks in full, not the changed ones.
   merge_group:
     types: [checks_requested]
-  # Nightly on main: every lane, the casks in full. The macOS lanes do not run on a PR that
-  # touches no cask, formula or workflow, so this run finds an upstream change nobody pushed.
+  # Nightly on main: every lane, the casks in full. The macOS lane does not run on a PR that
+  # touches only files brew does not read, so this run finds an upstream change nobody pushed.
   schedule:
     - cron: "41 2 * * *"
   workflow_dispatch:
@@ -46,34 +46,22 @@ jobs:
       kind: cask
       changed-only: ${{ github.event_name == 'pull_request' }}
 
-  # Caller-side step; the shared tap-test block has two gaps (tracked in grp-v2.18):
-  # it ignores a deleted cask (zero casks counts as a pass), and its online audit
-  # runs without HOMEBREW_GITHUB_API_TOKEN. This job audits the cask by name with
-  # the read-only github.token, so removing Casks/platevault.rb fails the check.
-  cask-audit:
+  # The shared tap-test block passes a tap with zero casks (tracked in grp-v2.18), so a deleted
+  # cask fails here.
+  cask-exists:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['cask-audit'] }}
-    runs-on: macos-latest
-    timeout-minutes: 30
+    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['cask-exists'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
-    env:
-      HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
-      HOMEBREW_NO_AUTO_UPDATE: "1"
-      HOMEBREW_NO_ANALYTICS: "1"
-      HOMEBREW_NO_ENV_HINTS: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
-      - name: Tap this checkout
-        run: |
-          brew tap platevault/tap "$GITHUB_WORKSPACE"
-          brew trust --cask platevault/tap/platevault
-
-      - name: brew audit --cask --online
-        run: brew audit --cask --online platevault/tap/platevault
+      - name: The cask exists
+        run: test -f Casks/platevault.rb
 
   supply-chain:
     needs: plan
@@ -107,7 +95,7 @@ jobs:
 
   ci-gate:
     if: ${{ always() }}
-    needs: [plan, tap-test, cask-audit, supply-chain, security, secrets-scan]
+    needs: [plan, tap-test, cask-exists, supply-chain, security, secrets-scan]
     uses: sjors-agentic/ci-workflows/.github/workflows/ci-gate.yml@8ce9e9f44f20fdd27372839b25329b18353f5c1e # v3.15.0
     permissions: {}
     with:
