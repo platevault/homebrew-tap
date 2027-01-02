@@ -1,19 +1,19 @@
 # Lanes for the shared plan job (sjors-agentic/ci-workflows, docs/plan.md).
-# A lane name is a job id in ci.yml. Every Linux job runs on ubuntu-latest; the tap-test lane needs macOS.
+# A lane name is a job id in ci.yml. Every lane runs on ubuntu-latest; cask-macos is report-only and
+# not a lane.
 lanes:
   supply-chain: {}
   security: {}
   secrets-scan: {}
   # Fails when Casks/platevault.rb is gone, which tap-test passes.
   cask-exists: {}
-  # The macOS lane skips a PR that changes only files neither brew nor the tap tests read. Any other
-  # path runs them, a new top-level path included: brew audit reads audit_exceptions/ and
+  # tap-test skips a PR that changes only files neither brew nor the tap tests read. Any other
+  # path runs it, a new top-level path included: brew audit reads audit_exceptions/ and
   # style_exceptions/, so an include list of known inputs would skip a real one. The exclusions are
   # the README, the license, the Taskfile (ci.yml does not call task), docs, CODEOWNERS, the issue and
   # pull request templates, Renovate config and CodeQL. The merge queue, a push to main and the
-  # nightly run still run them in full (force below).
+  # nightly run still run it (force below).
   tap-test:
-    class: hosted   # brew needs macOS
     paths:
       - "**"
       - "!README.md"
@@ -30,7 +30,8 @@ lanes:
 # force overrides paths, never tiers. Setting it replaces v3's default (push, schedule and
 # workflow_dispatch run every lane), so those three are listed again. The queue commit is what
 # lands on main, so a merge group runs every lane whatever the paths say. The nightly run is the
-# schedule trigger in ci.yml: it catches a release asset or checksum that changed upstream.
+# schedule trigger in ci.yml: its cask-macos job catches a release asset or checksum that changed
+# upstream.
 force:
   push: all
   schedule: all
