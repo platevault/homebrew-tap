@@ -70,6 +70,8 @@ jobs:
         run: test -f Casks/platevault.rb
 
   since:
+    # Only the schedule reads its answer; a dispatch runs macOS without it.
+    if: ${{ github.event_name == 'schedule' }}
     uses: sjors-agentic/ci-workflows/.github/workflows/nightly-since.yml@8ce9e9f44f20fdd27372839b25329b18353f5c1e # v3.15.0
     permissions:
       contents: read
