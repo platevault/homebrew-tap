@@ -1,6 +1,7 @@
 # Managed CI: do not edit job logic here. Change parameters, or the shared workflows in sjors-agentic/ci-workflows.
 #
-# Every Linux job runs on ubuntu-latest (a public repository); the Homebrew jobs need macos-latest.
+# Every job the verdict needs runs on ubuntu-latest (a public repository). Only cask-macos needs
+# macos-latest: it is report-only and runs on no PR and no merge group.
 # Require one check in a ruleset: ci-gate / verdict (this file).
 name: CI
 
@@ -13,8 +14,8 @@ on:
   # The merge queue runs every lane (force in ci-lanes.yml) and the casks in full, not the changed ones.
   merge_group:
     types: [checks_requested]
-  # Nightly on main: every lane, the casks in full. The macOS lanes do not run on a PR that
-  # touches no cask, formula or workflow, so this run finds an upstream change nobody pushed.
+  # Nightly on main: every lane, and cask-macos on a new commit or weekly, which finds an upstream
+  # change nobody pushed.
   schedule:
     - cron: "41 2 * * *"
   workflow_dispatch:
@@ -34,8 +35,9 @@ jobs:
     with:
       merge-queue: "true"
 
-  # The platevault release opens a PR that bumps the cask; this installs it
-  # before it merges. Changed files only on a PR; every file on a push, a merge group or a dispatch.
+  # The blocking cask check, on ubuntu so the verdict never waits for a macOS runner: brew style and
+  # an offline audit. It downloads and installs nothing; cask-macos does (ci-workflows
+  # docs/homebrew-tap-test.md, Cask split).
   tap-test:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['tap-test'] }}
@@ -44,36 +46,51 @@ jobs:
       contents: read
     with:
       kind: cask
-      changed-only: ${{ github.event_name == 'pull_request' }}
+      runs-on: ubuntu-latest
+      install: false
+      online: false
+      # Every cask, PRs too: one offline audit is cheap, and a PR that changes no cask still tests it.
+      changed-only: false
 
-  # Caller-side step; the shared tap-test block has two gaps (tracked in grp-v2.18):
-  # it ignores a deleted cask (zero casks counts as a pass), and its online audit
-  # runs without HOMEBREW_GITHUB_API_TOKEN. This job audits the cask by name with
-  # the read-only github.token, so removing Casks/platevault.rb fails the check.
-  cask-audit:
+  # The shared tap-test block passes a tap with zero casks (tracked in grp-v2.18), so a deleted
+  # cask fails here.
+  cask-exists:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['cask-audit'] }}
-    runs-on: macos-latest
-    timeout-minutes: 30
+    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.lanes)['cask-exists'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
-    env:
-      HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
-      HOMEBREW_NO_AUTO_UPDATE: "1"
-      HOMEBREW_NO_ANALYTICS: "1"
-      HOMEBREW_NO_ENV_HINTS: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
-      - name: Tap this checkout
-        run: |
-          brew tap platevault/tap "$GITHUB_WORKSPACE"
-          brew trust --cask platevault/tap/platevault
+      - name: The cask exists
+        run: test -f Casks/platevault.rb
 
-      - name: brew audit --cask --online
-        run: brew audit --cask --online platevault/tap/platevault
+  since:
+    # Only the schedule reads its answer; a dispatch runs macOS without it.
+    if: ${{ github.event_name == 'schedule' }}
+    uses: sjors-agentic/ci-workflows/.github/workflows/nightly-since.yml@8ce9e9f44f20fdd27372839b25329b18353f5c1e # v3.15.0
+    permissions:
+      contents: read
+      actions: read
+    with:
+      # Weekly on an unchanged head: a release asset or checksum can change upstream with no commit.
+      max-age-hours: 168
+
+  # Report-only, so not in ci-gate's needs: online audit, install and uninstall on macOS, on a
+  # dispatch and on the nightlies since selects. The platevault release opens a PR on this tap, so
+  # no release workflow here calls it.
+  cask-macos:
+    needs: since
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' && (needs.since.result != 'success' || needs.since.outputs.changed != 'false')) }}
+    uses: sjors-agentic/ci-workflows/.github/workflows/homebrew-tap-test.yml@8ce9e9f44f20fdd27372839b25329b18353f5c1e # v3.15.0
+    permissions:
+      contents: read
+    with:
+      kind: cask
 
   supply-chain:
     needs: plan
@@ -107,7 +124,7 @@ jobs:
 
   ci-gate:
     if: ${{ always() }}
-    needs: [plan, tap-test, cask-audit, supply-chain, security, secrets-scan]
+    needs: [plan, tap-test, cask-exists, supply-chain, security, secrets-scan]
     uses: sjors-agentic/ci-workflows/.github/workflows/ci-gate.yml@8ce9e9f44f20fdd27372839b25329b18353f5c1e # v3.15.0
     permissions: {}
     with:
